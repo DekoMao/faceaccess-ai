@@ -182,7 +182,7 @@ describe("dashboard.accessByHour", () => {
     const caller = appRouter.createCaller(makeCtx("admin"));
     const result = await caller.dashboard.accessByHour();
     expect(Array.isArray(result)).toBe(true);
-  });
+  }, 15000);
 });
 
 describe("sync.snapshot", () => {

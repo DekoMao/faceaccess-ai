@@ -63,3 +63,29 @@
 - [x] Testes Vitest: validação de permissão por horário
 - [x] Testes Vitest: RBAC (papéis Admin, Operador, Auditor)
 - [x] Testes Vitest: sync snapshot
+
+## Redesign UX/UI — SDD Fase 2
+
+### Design System Global
+- [x] Atualizar index.css com tokens OKLCH, tipografia Inter, focus ring, variáveis semânticas
+- [x] Criar componentes: StatusBadge, EmptyState, PageHeader, MetricCard, DataToolbar, FilterChip
+- [x] Criar componentes: ConfirmActionDialog, DetailsDrawer, Stepper, Dropzone, LgpdBanner
+- [x] Criar componentes: DaySelector, TimeRangePicker, ConfidenceBar, SyncIndicator, QuickActions
+- [x] Criar lib/strings.ts com microcopy PT-BR centralizado
+
+### Layout Global
+- [x] DashboardLayout: sidebar com grupos (Operação, Cadastros, Monitoramento, Governança)
+- [x] DashboardLayout: header com nome da tela, breadcrumb e perfil do usuário
+- [x] DashboardLayout: logout em PT-BR "Sair"
+- [x] Home/Landing Page: hero objetivo, CTA "Acessar Painel", cards de benefícios, footer
+
+### Telas Redesenhadas
+- [x] Dashboard: KPIs 8 cards, ações rápidas, filtros Hoje/7d/30d, gráficos melhorados
+- [x] Usuários: wizard 4 etapas, toolbar, chips de filtro, drawer lateral, LGPD visível
+- [x] Faces: stepper 5 etapas, dropzone profissional, galeria, alerta LGPD biometria
+- [x] Dispositivos: cards resumo, SyncIndicator relativo, drawer, ações rápidas
+- [x] Permissões: wizard 6 etapas, DaySelector visual, alertas de conflito, linguagem humana
+- [x] Verificação Facial: layout estação, ConfidenceBar, histórico recente, modo operacional
+- [x] Logs: toolbar completa com filtros usuário/dispositivo, chips ativos, drawer de detalhe
+- [x] Relatórios: presets de período, preview de dados, exportação com feedback
+- [x] Auditoria: severidade visual, drawer com detalhes, timeline de eventos
