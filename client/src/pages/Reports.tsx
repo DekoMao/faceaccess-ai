@@ -1,26 +1,17 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { toast } from "sonner";
-import {
-  FileText, Download, Filter, CheckCircle2, XCircle, AlertCircle,
-  Calendar, User, Cpu, Clock, Zap, BarChart3, RefreshCw
-} from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { CheckCircle2, XCircle, AlertCircle, Activity, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { toast } from "sonner";
 
-// ─── Preset periods ───────────────────────────────────────────────────────────
 const PRESETS = [
-  { label: "Hoje",       getDates: () => { const s = new Date(); s.setHours(0,0,0,0); return { from: s.toISOString().slice(0,16), to: "" }; } },
-  { label: "7 dias",     getDates: () => { const s = new Date(); s.setDate(s.getDate()-7); return { from: s.toISOString().slice(0,16), to: "" }; } },
-  { label: "30 dias",    getDates: () => { const s = new Date(); s.setDate(s.getDate()-30); return { from: s.toISOString().slice(0,16), to: "" }; } },
-  { label: "Este mês",   getDates: () => { const s = new Date(); s.setDate(1); s.setHours(0,0,0,0); return { from: s.toISOString().slice(0,16), to: "" }; } },
-  { label: "Personalizado", getDates: () => ({ from: "", to: "" }) },
+  { label: "Hoje",      days: 0 },
+  { label: "7 dias",    days: 7 },
+  { label: "30 dias",   days: 30 },
+  { label: "Mês atual", days: -1 },
 ];
 
 const DECISION_CONFIG: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string; cls: string }> = {
@@ -29,240 +20,170 @@ const DECISION_CONFIG: Record<string, { icon: React.ComponentType<{ className?: 
   erro:       { icon: AlertCircle,  label: "Erro",       cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
 };
 
-const emptyFilters = { decision: "all", appUserId: "all", deviceId: "all", from: "", to: "" };
+const DOW = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+
+function formatDT(ts: any) {
+  const d = new Date(ts);
+  return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
 
 export default function Reports() {
-  const [filters, setFilters] = useState({ ...emptyFilters });
-  const [applied, setApplied] = useState({ ...emptyFilters });
-  const [activePreset, setActivePreset] = useState<number | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [activePreset, setActivePreset] = useState(1); // 7 dias default
+
+  const fromDate = useMemo(() => {
+    const p = PRESETS[activePreset];
+    if (!p) return undefined;
+    if (p.days === -1) { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d.toISOString(); }
+    if (p.days === 0) { const d = new Date(); d.setHours(0,0,0,0); return d.toISOString(); }
+    const d = new Date(); d.setDate(d.getDate() - p.days); return d.toISOString();
+  }, [activePreset]);
+
+  const { data: logs = [], isLoading } = trpc.reports.accessLogs.useQuery({ from: fromDate, limit: 2000, offset: 0 });
 
   const { data: users = [] }   = trpc.appUsers.list.useQuery({});
   const { data: devices = [] } = trpc.devices.list.useQuery();
 
-  const { data: logs = [], isLoading, refetch } = trpc.reports.accessLogs.useQuery({
-    decision:  applied.decision  === "all" ? undefined : applied.decision,
-    appUserId: applied.appUserId !== "all" ? Number(applied.appUserId) : undefined,
-    deviceId:  applied.deviceId  !== "all" ? Number(applied.deviceId)  : undefined,
-    from:  applied.from || undefined,
-    to:    applied.to   || undefined,
-    limit: 500, offset: 0,
-  });
+  const getUserName  = (id: number | null) => (users   as any[]).find((u) => u.id === id)?.name ?? "—";
+  const getDeviceName = (id: number | null) => (devices as any[]).find((d) => d.id === id)?.name ?? "—";
 
-  const { refetch: fetchCsv } = trpc.reports.exportCsv.useQuery(
-    { decision: applied.decision === "all" ? undefined : applied.decision, from: applied.from || undefined, to: applied.to || undefined },
-    { enabled: false }
-  );
+  const stats = useMemo(() => {
+    const total      = (logs as any[]).length;
+    const autorizado = (logs as any[]).filter((l) => l.decision === "autorizado").length;
+    const negado     = (logs as any[]).filter((l) => l.decision === "negado").length;
+    const erro       = (logs as any[]).filter((l) => l.decision === "erro").length;
+    return { total, autorizado, negado, erro };
+  }, [logs]);
 
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      const result = await fetchCsv();
-      if (!result.data?.csv) { toast.error("Nenhum dado para exportar"); return; }
-      const blob = new Blob([result.data.csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `faceaccess_${new Date().toISOString().split("T")[0]}.csv`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success(`${result.data.count} registros exportados`);
-    } finally { setExporting(false); }
-  };
+  const dowData = useMemo(() => {
+    const counts = Array(7).fill(0);
+    (logs as any[]).forEach((l) => { const d = new Date(l.occurredAt); counts[d.getDay()]++; });
+    return DOW.map((name, i) => ({ name, total: counts[i] }));
+  }, [logs]);
 
-  const applyPreset = (i: number) => {
-    setActivePreset(i);
-    const dates = PRESETS[i].getDates();
-    setFilters((f) => ({ ...f, ...dates }));
-    if (i < PRESETS.length - 1) setApplied((a) => ({ ...a, ...dates }));
-  };
+  function exportCSV() {
+    if ((logs as any[]).length === 0) { toast.error("Nenhum dado para exportar"); return; }
+    const header = "ID,Data/Hora,Decisão,Usuário,Dispositivo,Motivo,Distância";
+    const rows = (logs as any[]).map((l) => [l.id, formatDT(l.occurredAt), l.decision, l.appUserId ? getUserName(l.appUserId) : "—", l.deviceId ? getDeviceName(l.deviceId) : "—", l.reason ?? "—", l.distance?.toFixed(4) ?? "—"].join(","));
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `relatorio_acesso_${PRESETS[activePreset]?.label ?? "custom"}.csv`; a.click(); URL.revokeObjectURL(url);
+    toast.success(`${(logs as any[]).length} registros exportados`);
+  }
 
-  const getUserName = (id: number | null) => (users as any[]).find((u) => u.id === id)?.name ?? (id ? `#${id}` : "—");
-  const getDeviceName = (id: number | null) => (devices as any[]).find((d) => d.id === id)?.name ?? (id ? `#${id}` : "—");
-
-  const stats = useMemo(() => ({
-    total:      logs.length,
-    autorizado: logs.filter((l: any) => l.decision === "autorizado").length,
-    negado:     logs.filter((l: any) => l.decision === "negado").length,
-    erro:       logs.filter((l: any) => l.decision === "erro").length,
-    authRate:   logs.length > 0 ? Math.round((logs.filter((l: any) => l.decision === "autorizado").length / logs.length) * 100) : 0,
-  }), [logs]);
+  const previewLogs = useMemo(() => (logs as any[]).slice(0, 10), [logs]);
 
   return (
-    <div className="space-y-5">
+    <DashboardLayout>
+    <div className="p-5 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">Relatórios</h1>
-          <p className="text-sm text-muted-foreground">Exportação e análise de logs de acesso biométrico</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Análise e exportação de dados de acesso</p>
         </div>
-        <Button onClick={handleExport} disabled={exporting || logs.length === 0} className="gap-2 self-start sm:self-auto">
-          {exporting ? (
-            <><RefreshCw className="h-4 w-4 animate-spin" /> Exportando...</>
-          ) : (
-            <><Download className="h-4 w-4" /> Exportar CSV</>
-          )}
+        <Button size="sm" onClick={exportCSV} disabled={isLoading || (logs as any[]).length === 0}
+          className="gap-1.5 text-xs shrink-0 bg-primary hover:bg-primary/90">
+          <Download size={13} /> Exportar {(logs as any[]).length > 0 ? `${(logs as any[]).length.toLocaleString("pt-BR")} registros` : ""}
         </Button>
       </div>
 
-      {/* Period Presets */}
-      <div className="space-y-2">
-        <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Período</p>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map((p, i) => (
-            <button key={i} onClick={() => applyPreset(i)} className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
-              activePreset === i
-                ? "bg-primary border-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground bg-card"
-            )}>
-              {p.label}
-            </button>
-          ))}
-        </div>
+      {/* Period presets */}
+      <div className="flex items-center gap-1">
+        <span className="text-xs text-muted-foreground mr-2">Período</span>
+        {PRESETS.map((p, i) => (
+          <button key={p.label} onClick={() => setActivePreset(i)}
+            className={cn("px-3 py-1 rounded text-xs font-medium transition-colors",
+              activePreset === i ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted/50")}>
+            {p.label}
+          </button>
+        ))}
       </div>
 
-      {/* Filters */}
-      <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <Filter className="h-3.5 w-3.5" /> Filtros avançados
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Select value={filters.decision} onValueChange={(v) => setFilters({ ...filters, decision: v })}>
-            <SelectTrigger className="w-36 h-8 text-xs"><SelectValue placeholder="Decisão" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as decisões</SelectItem>
-              <SelectItem value="autorizado">Autorizado</SelectItem>
-              <SelectItem value="negado">Negado</SelectItem>
-              <SelectItem value="erro">Erro</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={filters.appUserId} onValueChange={(v) => setFilters({ ...filters, appUserId: v })}>
-            <SelectTrigger className="w-44 h-8 text-xs"><SelectValue placeholder="Usuário" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os usuários</SelectItem>
-              {(users as any[]).map((u) => <SelectItem key={u.id} value={u.id.toString()}>{u.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
-          <Select value={filters.deviceId} onValueChange={(v) => setFilters({ ...filters, deviceId: v })}>
-            <SelectTrigger className="w-44 h-8 text-xs"><SelectValue placeholder="Dispositivo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os dispositivos</SelectItem>
-              {(devices as any[]).map((d) => <SelectItem key={d.id} value={d.id.toString()}>{d.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
-          {activePreset === PRESETS.length - 1 && (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">De:</span>
-                <Input type="datetime-local" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="h-8 text-xs w-44" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Até:</span>
-                <Input type="datetime-local" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="h-8 text-xs w-44" />
-              </div>
-            </>
-          )}
-
-          <Button size="sm" className="h-8 gap-1 text-xs ml-auto" onClick={() => setApplied({ ...filters })}>
-            <Filter className="h-3 w-3" /> Aplicar filtros
-          </Button>
-        </div>
-      </div>
-
-      {/* Summary cards */}
-      {!isLoading && logs.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {[
-            { label: "Total",         value: stats.total,      cls: "text-foreground",    icon: BarChart3 },
-            { label: "Autorizados",   value: stats.autorizado, cls: "text-emerald-400",   icon: CheckCircle2 },
-            { label: "Negados",       value: stats.negado,     cls: "text-red-400",       icon: XCircle },
-            { label: "Erros",         value: stats.erro,       cls: "text-amber-400",     icon: AlertCircle },
-            { label: "Taxa de auth.", value: `${stats.authRate}%`, cls: "text-primary",   icon: Zap },
-          ].map(({ label, value, cls, icon: Icon }) => (
-            <div key={label} className="rounded-xl border border-border bg-card p-4 text-center">
-              <Icon className={cn("h-4 w-4 mx-auto mb-1", cls)} />
-              <p className={cn("text-xl font-bold", cls)}>{value}</p>
-              <p className="text-xs text-muted-foreground">{label}</p>
+      {/* KPI cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { label: "Total no Período", value: stats.total.toLocaleString("pt-BR"), icon: Activity, color: "text-primary", sub: "" },
+          { label: "Autorizados",      value: stats.autorizado.toLocaleString("pt-BR"), icon: CheckCircle2, color: "text-emerald-400", sub: stats.total > 0 ? `${((stats.autorizado/stats.total)*100).toFixed(1)}%` : "0%" },
+          { label: "Negados",          value: stats.negado.toLocaleString("pt-BR"),     icon: XCircle,      color: "text-red-400",     sub: stats.total > 0 ? `${((stats.negado/stats.total)*100).toFixed(1)}%` : "0%" },
+          { label: "Erros",            value: stats.erro.toLocaleString("pt-BR"),       icon: AlertCircle,  color: "text-amber-400",   sub: stats.total > 0 ? `${((stats.erro/stats.total)*100).toFixed(1)}%` : "0%" },
+        ].map(({ label, value, icon: Icon, color, sub }) => (
+          <div key={label} className="rounded-lg border border-border bg-card p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+              <Icon size={14} className={color} />
             </div>
-          ))}
-        </div>
-      )}
+            <p className="text-2xl font-bold text-foreground">{isLoading ? "—" : value}</p>
+            {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+          </div>
+        ))}
+      </div>
 
-      {/* Preview Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-foreground">Preview dos dados</h2>
-          {logs.length > 0 && (
-            <Badge variant="outline" className="text-xs">{logs.length} registros</Badge>
-          )}
+      {/* Bar chart */}
+      <div className="rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-foreground">Acessos por Dia da Semana</h3>
+          <span className="text-xs text-primary">● Total</span>
         </div>
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={dowData} barSize={40} style={{ background: "transparent" }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+            <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+            <Tooltip
+              contentStyle={{ background: "#1e293b", border: "1px solid #334155", borderRadius: 8, fontSize: 12, color: "#f1f5f9" }}
+              cursor={{ fill: "rgba(6,182,212,0.08)" }}
+            />
+            <Bar dataKey="total" radius={[4,4,0,0]} fill="#06b6d4" isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
 
-        {isLoading ? (
-          <div className="p-4 space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
-        ) : logs.length === 0 ? (
-          <EmptyState icon={FileText} title="Nenhum dado encontrado" description="Ajuste os filtros ou o período para visualizar os dados." className="py-16" />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-xs font-semibold text-muted-foreground">Data/Hora</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground">Decisão</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden sm:table-cell">Usuário</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden md:table-cell">Dispositivo</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">Distância</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">Tempo</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {logs.slice(0, 50).map((log: any) => {
+      {/* Preview table */}
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Prévia dos Dados</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Exibindo 10 de {(logs as any[]).length.toLocaleString("pt-BR")} registros</p>
+          </div>
+          <span className="text-xs text-muted-foreground">O arquivo CSV contém todos os {(logs as any[]).length.toLocaleString("pt-BR")} registros do período</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-muted/20">
+                {["Data/Hora","Decisão","Usuário","Dispositivo","Motivo"].map((h) => (
+                  <th key={h} className="text-left px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {isLoading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i}>{Array.from({ length: 5 }).map((_, j) => <td key={j} className="px-4 py-3"><div className="h-3 rounded bg-muted/50 animate-pulse" /></td>)}</tr>
+                ))
+              ) : previewLogs.length === 0 ? (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">Nenhum registro no período selecionado</td></tr>
+              ) : previewLogs.map((log: any) => {
                 const dc = DECISION_CONFIG[log.decision] ?? DECISION_CONFIG.erro;
                 const Icon = dc.icon;
                 return (
-                  <TableRow key={log.id} className="border-border hover:bg-muted/30 transition-colors">
-                    <TableCell>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {new Date(log.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                  <tr key={log.id} className="hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-3 font-mono text-[10px] text-muted-foreground whitespace-nowrap">{formatDT(log.occurredAt)}</td>
+                    <td className="px-4 py-3">
+                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border", dc.cls)}>
+                        <Icon className="h-2.5 w-2.5" /> {dc.label}
                       </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border", dc.cls)}>
-                        <Icon className="h-3 w-3" /> {dc.label}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <User className="h-3 w-3" /> {getUserName(log.appUserId)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Cpu className="h-3 w-3" /> {getDeviceName(log.deviceId)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <span className="text-xs font-mono text-muted-foreground">{log.distance != null ? log.distance.toFixed(4) : "—"}</span>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      {log.decisionTimeMs != null ? (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Zap className="h-3 w-3" />{log.decisionTimeMs}ms</span>
-                      ) : "—"}
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                    <td className="px-4 py-3 text-foreground">{log.appUserId ? getUserName(log.appUserId) : <span className="text-muted-foreground">Desconhecido</span>}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{log.deviceId ? getDeviceName(log.deviceId) : "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground max-w-[200px] truncate">{log.reason ?? "—"}</td>
+                  </tr>
                 );
               })}
-            </TableBody>
-          </Table>
-        )}
-        {logs.length > 50 && (
-          <div className="p-3 border-t border-border text-center">
-            <p className="text-xs text-muted-foreground">Exibindo 50 de {logs.length} registros. Exporte o CSV para ver todos.</p>
-          </div>
-        )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
+    </DashboardLayout>
   );
 }

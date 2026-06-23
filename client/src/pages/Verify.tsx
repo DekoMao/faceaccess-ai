@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -7,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Scan, CheckCircle2, XCircle, AlertCircle, CloudUpload,
-  User, Cpu, Clock, Activity, Shield, Zap
+  User, Cpu, Clock, Activity, Shield, Zap, CircleCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -125,11 +126,12 @@ export default function Verify() {
   };
 
   return (
-    <div className="space-y-5">
+    <DashboardLayout>
+    <div className="p-5 space-y-4">
       {/* Header */}
       <div>
         <h1 className="text-xl font-bold text-foreground">Verificação Facial</h1>
-        <p className="text-sm text-muted-foreground">Estação de teste de reconhecimento facial em tempo real</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Estação de verificação biométrica — operação em tempo real</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
@@ -219,6 +221,56 @@ export default function Verify() {
               )}
             </div>
             <input ref={fileRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp" className="hidden" onChange={handleFileChange} />
+
+            {/* Orientações */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Orientações para imagem ideal</p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {["Rosto centralizado","Sem óculos escuros","Boa iluminação","Expressão neutra"].map((tip) => (
+                  <div key={tip} className="flex items-center gap-1.5 text-xs text-emerald-400">
+                    <CircleCheck className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span>{tip}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Simulation buttons */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                onClick={() => {
+                  const fake: VerifyResult = { decision: "autorizado", reason: "Rosto reconhecido", distance: 0.18, threshold: 0.4, decisionTimeMs: 142, user: { id: 0, name: "Simulação" } };
+                  setResult(fake);
+                  setHistory((h) => [{ ...fake, timestamp: new Date(), imagePreview: preview ?? "" }, ...h.slice(0, 9)]);
+                  toast.success("Simulação: Acesso autorizado");
+                }}
+                className="h-9 rounded-lg text-xs font-semibold bg-emerald-600/80 hover:bg-emerald-600 text-white transition-colors flex items-center justify-center gap-1.5"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> Autorizado
+              </button>
+              <button
+                onClick={() => {
+                  const fake: VerifyResult = { decision: "negado", reason: "Rosto não identificado", distance: 0.71, threshold: 0.4, decisionTimeMs: 98 };
+                  setResult(fake);
+                  setHistory((h) => [{ ...fake, timestamp: new Date(), imagePreview: preview ?? "" }, ...h.slice(0, 9)]);
+                  toast.error("Simulação: Acesso negado");
+                }}
+                className="h-9 rounded-lg text-xs font-semibold bg-red-600/80 hover:bg-red-600 text-white transition-colors flex items-center justify-center gap-1.5"
+              >
+                <XCircle className="h-3.5 w-3.5" /> Negado
+              </button>
+              <button
+                onClick={() => {
+                  const fake: VerifyResult = { decision: "erro", reason: "Dispositivo offline" };
+                  setResult(fake);
+                  setHistory((h) => [{ ...fake, timestamp: new Date(), imagePreview: preview ?? "" }, ...h.slice(0, 9)]);
+                  toast.warning("Simulação: Erro na verificação");
+                }}
+                className="h-9 rounded-lg text-xs font-semibold bg-amber-600/80 hover:bg-amber-600 text-white transition-colors flex items-center justify-center gap-1.5"
+              >
+                <AlertCircle className="h-3.5 w-3.5" /> Erro
+              </button>
+            </div>
 
             <Button onClick={handleVerify} disabled={!imageBase64 || verifying} className="w-full gap-2 h-11">
               {verifying ? (
@@ -315,5 +367,6 @@ export default function Verify() {
         </div>
       </div>
     </div>
+    </DashboardLayout>
   );
 }

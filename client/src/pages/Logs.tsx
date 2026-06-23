@@ -1,19 +1,16 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import {
-  CheckCircle2, XCircle, AlertCircle, ClipboardList, Filter,
-  RefreshCw, X, User, Cpu, Clock, Zap, Eye, Activity
+  CheckCircle2, XCircle, AlertCircle,
+  Search, Download, Eye, Clock, User, Cpu, Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/ui/EmptyState";
 
 // ─── Decision config ──────────────────────────────────────────────────────────
 const DECISION_CONFIG: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string; cls: string }> = {
@@ -22,185 +19,124 @@ const DECISION_CONFIG: Record<string, { icon: React.ComponentType<{ className?: 
   erro:       { icon: AlertCircle,  label: "Erro",       cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" },
 };
 
-const emptyFilters = { decision: "all", appUserId: "all", deviceId: "all", from: "", to: "", limit: 100 };
+function formatDT(ts: any) {
+  const d = new Date(ts);
+  return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
 
 export default function Logs() {
-  const [filters, setFilters] = useState({ ...emptyFilters });
-  const [applied, setApplied] = useState({ ...emptyFilters });
+  const [search, setSearch] = useState("");
+  const [decisionFilter, setDecisionFilter] = useState("all");
+  const [deviceFilter, setDeviceFilter] = useState("all");
   const [selectedLog, setSelectedLog] = useState<any>(null);
 
-  const { data: logs = [], isLoading, refetch } = trpc.access.logs.useQuery({
-    decision: applied.decision === "all" ? undefined : applied.decision,
-    appUserId: applied.appUserId !== "all" ? Number(applied.appUserId) : undefined,
-    deviceId:  applied.deviceId  !== "all" ? Number(applied.deviceId)  : undefined,
-    from:  applied.from || undefined,
-    to:    applied.to   || undefined,
-    limit: applied.limit,
-    offset: 0,
-  });
-
+  const { data: logsRaw = [], isLoading } = trpc.access.logs.useQuery({});
   const { data: users = [] }   = trpc.appUsers.list.useQuery({});
   const { data: devices = [] } = trpc.devices.list.useQuery();
-
-  const hasActiveFilters = applied.decision !== "all" || applied.appUserId !== "all" || applied.deviceId !== "all" || !!applied.from || !!applied.to;
-
-  const stats = useMemo(() => ({
-    total:      logs.length,
-    autorizado: logs.filter((l: any) => l.decision === "autorizado").length,
-    negado:     logs.filter((l: any) => l.decision === "negado").length,
-    erro:       logs.filter((l: any) => l.decision === "erro").length,
-  }), [logs]);
 
   const getUserName = (id: number | null) => (users as any[]).find((u) => u.id === id)?.name ?? `#${id}`;
   const getDeviceName = (id: number | null) => (devices as any[]).find((d) => d.id === id)?.name ?? `#${id}`;
 
+  const logs = useMemo(() => {
+    let f = logsRaw as any[];
+    if (decisionFilter !== "all") f = f.filter((l) => l.decision === decisionFilter);
+    if (deviceFilter !== "all") f = f.filter((l) => String(l.deviceId) === deviceFilter);
+    if (search.trim()) { const q = search.toLowerCase(); f = f.filter((l) => (l.reason ?? "").toLowerCase().includes(q) || String(l.id).includes(q)); }
+    return f;
+  }, [logsRaw, decisionFilter, deviceFilter, search]);
+
+  function exportCSV() {
+    const header = "ID,Data/Hora,Decisão,Usuário,Dispositivo,Motivo,Distância,Modo";
+    const rows = logs.map((l: any) => [l.id, formatDT(l.occurredAt), l.decision, l.appUserId ? getUserName(l.appUserId) : "—", l.deviceId ? getDeviceName(l.deviceId) : "—", l.reason ?? "—", l.distance?.toFixed(4) ?? "—", l.isOnline ? "Automático" : "Manual"].join(","));
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "logs_acesso.csv"; a.click(); URL.revokeObjectURL(url);
+  }
+
   return (
-    <div className="space-y-5">
+    <DashboardLayout>
+    <div className="p-5 space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">Logs de Acesso</h1>
-          <p className="text-sm text-muted-foreground">Histórico completo de tentativas de acesso biométrico</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Rastreie todas as tentativas de acesso ao sistema</p>
         </div>
-        <Button variant="outline" size="sm" className="gap-2 self-start sm:self-auto" onClick={() => refetch()}>
-          <RefreshCw className="h-3.5 w-3.5" /> Atualizar
+        <Button size="sm" variant="outline" onClick={exportCSV} className="gap-1.5 text-xs shrink-0">
+          <Download size={13} /> Exportar CSV
         </Button>
       </div>
 
-      {/* Stats chips */}
-      <div className="flex flex-wrap gap-2">
-        <Badge variant="outline" className="gap-1.5 text-xs"><Activity className="h-3 w-3 text-primary" />{stats.total} registros</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-emerald-400 border-emerald-500/30"><CheckCircle2 className="h-3 w-3" />{stats.autorizado} autorizados</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-red-400 border-red-500/30"><XCircle className="h-3 w-3" />{stats.negado} negados</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-amber-400 border-amber-500/30"><AlertCircle className="h-3 w-3" />{stats.erro} erros</Badge>
-      </div>
-
-      {/* Filters */}
-      <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <Filter className="h-3.5 w-3.5" /> Filtros
+      {/* Toolbar */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Buscar..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs bg-muted/30 border-border" />
         </div>
-        <div className="flex flex-wrap gap-3">
-          {/* Decision */}
-          <Select value={filters.decision} onValueChange={(v) => setFilters({ ...filters, decision: v })}>
-            <SelectTrigger className="w-36 h-8 text-xs"><SelectValue placeholder="Decisão" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="autorizado">Autorizado</SelectItem>
-              <SelectItem value="negado">Negado</SelectItem>
-              <SelectItem value="erro">Erro</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {/* User filter */}
-          <Select value={filters.appUserId} onValueChange={(v) => setFilters({ ...filters, appUserId: v })}>
-            <SelectTrigger className="w-44 h-8 text-xs"><SelectValue placeholder="Usuário" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os usuários</SelectItem>
-              {(users as any[]).map((u) => <SelectItem key={u.id} value={u.id.toString()}>{u.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
-          {/* Device filter */}
-          <Select value={filters.deviceId} onValueChange={(v) => setFilters({ ...filters, deviceId: v })}>
-            <SelectTrigger className="w-44 h-8 text-xs"><SelectValue placeholder="Dispositivo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os dispositivos</SelectItem>
-              {(devices as any[]).map((d) => <SelectItem key={d.id} value={d.id.toString()}>{d.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
-          {/* Date range */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">De:</span>
-            <Input type="datetime-local" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="h-8 text-xs w-44" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Até:</span>
-            <Input type="datetime-local" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="h-8 text-xs w-44" />
-          </div>
-
-          <div className="flex gap-2 ml-auto">
-            {hasActiveFilters && (
-              <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs text-muted-foreground" onClick={() => { setFilters({ ...emptyFilters }); setApplied({ ...emptyFilters }); }}>
-                <X className="h-3 w-3" /> Limpar
-              </Button>
-            )}
-            <Button size="sm" className="h-8 gap-1 text-xs" onClick={() => setApplied({ ...filters })}>
-              <Filter className="h-3 w-3" /> Aplicar
-            </Button>
-          </div>
-        </div>
+        <Select value={decisionFilter} onValueChange={setDecisionFilter}>
+          <SelectTrigger className="h-8 w-32 text-xs bg-muted/30 border-border"><SelectValue placeholder="Decisão" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Decisão</SelectItem>
+            <SelectItem value="autorizado">Autorizado</SelectItem>
+            <SelectItem value="negado">Negado</SelectItem>
+            <SelectItem value="erro">Erro</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={deviceFilter} onValueChange={setDeviceFilter}>
+          <SelectTrigger className="h-8 w-40 text-xs bg-muted/30 border-border"><SelectValue placeholder="Dispositivo" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Dispositivo</SelectItem>
+            {(devices as any[]).map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        {isLoading ? (
-          <div className="p-4 space-y-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
-        ) : logs.length === 0 ? (
-          <EmptyState icon={ClipboardList} title="Nenhum log encontrado" description={hasActiveFilters ? "Nenhum registro corresponde aos filtros aplicados." : "Os logs de acesso aparecerão aqui."} className="py-16" />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-xs font-semibold text-muted-foreground">Data/Hora</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground">Decisão</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden sm:table-cell">Usuário</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden md:table-cell">Dispositivo</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">Distância</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">Tempo</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {logs.map((log: any) => {
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                {["Data/Hora","Decisão","Usuário","Dispositivo","Motivo","Dist.","Modo",""].map((h) => (
+                  <th key={h} className={`text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]${h === "Dist." || h === "" ? " text-right" : ""}`}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {isLoading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i}>{Array.from({ length: 8 }).map((_, j) => <td key={j} className="px-4 py-3"><div className="h-3 rounded bg-muted/50 animate-pulse" /></td>)}</tr>
+                ))
+              ) : logs.length === 0 ? (
+                <tr><td colSpan={8} className="px-4 py-12 text-center text-muted-foreground text-sm">Nenhum log encontrado</td></tr>
+              ) : logs.map((log: any) => {
                 const dc = DECISION_CONFIG[log.decision] ?? DECISION_CONFIG.erro;
                 const Icon = dc.icon;
                 return (
-                  <TableRow key={log.id} className="border-border hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => setSelectedLog(log)}>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {new Date(log.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border", dc.cls)}>
-                        <Icon className="h-3 w-3" /> {dc.label}
+                  <tr key={log.id} className="hover:bg-muted/20 transition-colors cursor-pointer" onClick={() => setSelectedLog(log)}>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap font-mono text-[10px]">{formatDT(log.occurredAt)}</td>
+                    <td className="px-4 py-3">
+                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border", dc.cls)}>
+                        <Icon className="h-2.5 w-2.5" /> {dc.label}
                       </span>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <User className="h-3 w-3" />
-                        {log.appUserId ? getUserName(log.appUserId) : <span className="italic">Desconhecido</span>}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Cpu className="h-3 w-3" />
-                        {log.deviceId ? getDeviceName(log.deviceId) : "—"}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <span className="text-xs font-mono text-muted-foreground">
-                        {log.distance != null ? log.distance.toFixed(4) : "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      {log.decisionTimeMs != null ? (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><Zap className="h-3 w-3" />{log.decisionTimeMs}ms</span>
-                      ) : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedLog(log); }}>
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                    </td>
+                    <td className="px-4 py-3 text-foreground text-xs">{log.appUserId ? getUserName(log.appUserId) : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{log.deviceId ? getDeviceName(log.deviceId) : "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground max-w-[160px] truncate text-xs">{log.reason ?? "—"}</td>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">{log.distance != null ? log.distance.toFixed(2) : "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{log.isOnline ? "Automático" : "Manual"}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button onClick={(e) => { e.stopPropagation(); setSelectedLog(log); }} className="p-1 rounded hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors">
+                        <Eye size={13} />
+                      </button>
+                    </td>
+                  </tr>
                 );
               })}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
+        </div>
+        {logs.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-border text-xs text-muted-foreground">{logs.length} registro{logs.length !== 1 ? "s" : ""}</div>
         )}
       </div>
 
@@ -225,12 +161,12 @@ export default function Logs() {
                 <Separator />
                 <div className="space-y-3">
                   {[
-                    { label: "Data/Hora",  value: new Date(selectedLog.createdAt).toLocaleString("pt-BR") },
+                    { label: "Data/Hora",  value: formatDT(selectedLog.occurredAt) },
                     { label: "Usuário",    value: selectedLog.appUserId ? getUserName(selectedLog.appUserId) : "Desconhecido" },
                     { label: "Dispositivo",value: selectedLog.deviceId ? getDeviceName(selectedLog.deviceId) : "—" },
                     { label: "Distância",  value: selectedLog.distance != null ? selectedLog.distance.toFixed(6) : "—" },
                     { label: "Limiar",     value: selectedLog.threshold != null ? selectedLog.threshold : "—" },
-                    { label: "Tempo",      value: selectedLog.decisionTimeMs != null ? `${selectedLog.decisionTimeMs}ms` : "—" },
+                    { label: "Modo",       value: selectedLog.isOnline ? "Automático" : "Manual" },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{label}</span>
@@ -253,5 +189,6 @@ export default function Logs() {
         </SheetContent>
       </Sheet>
     </div>
+    </DashboardLayout>
   );
 }

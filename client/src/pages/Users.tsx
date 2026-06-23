@@ -19,6 +19,20 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/EmptyState";
+import DashboardLayout from "@/components/DashboardLayout";
+
+const AVATAR_COLORS = [
+  "bg-cyan-500", "bg-blue-500", "bg-violet-500", "bg-emerald-500",
+  "bg-rose-500", "bg-amber-500", "bg-pink-500", "bg-indigo-500",
+];
+function getAvatarColor(name?: string | null) {
+  if (!name) return AVATAR_COLORS[0];
+  return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+}
+function getInitials(name?: string | null) {
+  if (!name) return "?";
+  return name.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0]).join("").toUpperCase();
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type AppUser = {
@@ -67,9 +81,9 @@ function StepIndicator({ current }: { current: number }) {
 
 // ─── Role badge ───────────────────────────────────────────────────────────────
 const roleColors: Record<string, string> = {
-  Admin:    "bg-purple-500/20 text-purple-400 border-purple-500/30",
-  Operador: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  Auditor:  "bg-amber-500/20 text-amber-400 border-amber-500/30",
+  Admin:    "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
+  Operador: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  Auditor:  "bg-violet-500/15 text-violet-400 border-violet-500/30",
 };
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -128,17 +142,41 @@ export default function Users() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  const total = users.length;
+  const active = users.filter((u) => u.status === "ativo").length;
+  const inactive = users.filter((u) => u.status === "inativo").length;
+  const noLgpd = users.filter((u) => !u.consentAccepted).length;
+
   return (
-    <div className="space-y-5">
+    <DashboardLayout>
+    <div className="p-5 space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">Usuários</h1>
           <p className="text-sm text-muted-foreground">Cadastro de pessoas autorizadas no sistema</p>
         </div>
-        <Button onClick={openCreate} className="gap-2 self-start sm:self-auto">
-          <Plus className="h-4 w-4" /> Novo Usuário
+        <Button onClick={openCreate} size="sm" className="gap-1.5 text-xs self-start sm:self-auto">
+          <Plus className="h-3.5 w-3.5" /> Novo Usuário
         </Button>
+      </div>
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-4 gap-3">
+        {[
+          { label: "TOTAL", value: total, icon: UsersIcon, color: "text-primary" },
+          { label: "ATIVOS", value: active, icon: UserCheck, color: "text-emerald-400" },
+          { label: "INATIVOS", value: inactive, icon: XCircle, color: "text-muted-foreground" },
+          { label: "SEM CONSENTIMENTO LGPD", value: noLgpd, icon: AlertCircle, color: "text-amber-400" },
+        ].map((k) => (
+          <div key={k.label} className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">{k.label}</span>
+              <k.icon size={16} className={k.color} />
+            </div>
+            <div className="text-2xl font-bold text-foreground tabular-nums">{k.value}</div>
+          </div>
+        ))}
       </div>
 
       {/* Toolbar */}
@@ -159,14 +197,6 @@ export default function Users() {
         </div>
       </div>
 
-      {/* Stats chips */}
-      <div className="flex flex-wrap gap-2">
-        <Badge variant="outline" className="gap-1.5 text-xs"><UserCheck className="h-3 w-3 text-primary" />{users.length} cadastrados</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-emerald-400 border-emerald-500/30"><CheckCircle2 className="h-3 w-3" />{users.filter((u) => u.status === "ativo").length} ativos</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-muted-foreground"><XCircle className="h-3 w-3" />{users.filter((u) => u.status === "inativo").length} inativos</Badge>
-        <Badge variant="outline" className="gap-1.5 text-xs text-blue-400 border-blue-500/30"><ShieldCheck className="h-3 w-3" />{users.filter((u) => u.consentAccepted).length} com consentimento LGPD</Badge>
-      </div>
-
       {/* Table */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         {isLoading ? (
@@ -178,8 +208,7 @@ export default function Users() {
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
                 <TableHead className="text-xs font-semibold text-muted-foreground">Nome</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden sm:table-cell">Matrícula</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden md:table-cell">Departamento</TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">Departamento</TableHead>
                 <TableHead className="text-xs font-semibold text-muted-foreground">Papel</TableHead>
                 <TableHead className="text-xs font-semibold text-muted-foreground">Status</TableHead>
                 <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">LGPD</TableHead>
@@ -191,8 +220,8 @@ export default function Users() {
                 <TableRow key={u.id} className="border-border hover:bg-muted/30 transition-colors">
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs font-bold text-primary">{u.name.charAt(0).toUpperCase()}</span>
+                      <div className={cn("h-7 w-7 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold text-white", getAvatarColor(u.name))}>
+                        {getInitials(u.name)}
                       </div>
                       <div>
                         <p className="text-sm font-medium text-foreground">{u.name}</p>
@@ -200,8 +229,7 @@ export default function Users() {
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm font-mono text-muted-foreground hidden sm:table-cell">{u.employeeCode ?? "—"}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground hidden md:table-cell">{u.department ?? "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{u.department ?? "—"}</TableCell>
                   <TableCell>
                     <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border", roleColors[u.accessRole] ?? "")}>
                       {u.accessRole}
@@ -396,5 +424,6 @@ export default function Users() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </DashboardLayout>
   );
 }

@@ -89,3 +89,69 @@
 - [x] Logs: toolbar completa com filtros usuário/dispositivo, chips ativos, drawer de detalhe
 - [x] Relatórios: presets de período, preview de dados, exportação com feedback
 - [x] Auditoria: severidade visual, drawer com detalhes, timeline de eventos
+
+## Alinhamento Figma — Fase 3
+
+### Layout Global
+- [x] Sidebar: logo "FaceAccess / AI" com ícone circular azul
+- [x] Sidebar: item "Faces Biométricas" (renomear de "Faces")
+- [x] Sidebar: avatar do usuário no rodapé com nome, papel e botão "Sair" com ícone seta
+- [x] Header: ícone de notificação + avatar CA no canto superior direito
+- [x] Header: breadcrumb "FaceAccess AI / NomePágina"
+
+### Dashboard
+- [x] Saudação personalizada "Bom dia/tarde/noite, [nome]" com data e status do sistema
+- [x] Banner de alerta de dispositivo offline (vermelho, com link "Ver dispositivos")
+- [x] Ações rápidas como botões outline com ícone (não cards coloridos)
+- [x] Gráfico de linha dupla: Autorizados (azul) vs Negados (vermelho)
+- [x] Seção "Eventos Recentes" como coluna lateral com lista de 5 eventos
+- [x] Seção "Estado dos Dispositivos" com lista inline de todos os dispositivos
+
+### Usuários
+- [x] 4 KPI cards: Total, Ativos, Inativos, Sem Consentimento LGPD
+- [x] Avatar colorido com iniciais (2 letras) gerado automaticamente
+- [x] Colunas: Usuário (avatar+nome+email), Departamento, Papel (badge), Status, LGPD, Ações
+- [x] Badges de papel: Admin (azul), Operador (verde), Auditor (roxo)
+- [x] Badge LGPD OK (verde) vs Sem LGPD (laranja)
+- [x] Filtros: Status e Papel como dropdowns no topo direito
+
+### Faces Biométricas
+- [x] Banner LGPD laranja no topo com texto do Art. 11
+- [x] Stepper 5 etapas horizontal: Selecionar Usuário → Enviar Imagem → Validar Qualidade → Gerar Embedding → Confirmar
+- [x] Painel lateral "Faces Cadastradas" com avatares, nome e badge "Embedding ativo"
+
+### Dispositivos
+- [x] 4 KPI cards: Total, Online, Offline, Manutenção
+- [x] Colunas: Dispositivo (dot colorido + nome), Código, Localização, Tipo, Status (badge), Última Sincronização, Ações
+- [x] Status Manutenção com badge laranja/amarelo
+
+### Permissões
+- [x] Tabela simples sem KPIs
+- [x] Avatar com iniciais na coluna Usuário
+- [x] Coluna "Regra de Acesso" legível: "Seg a Sex, 07:00–20:00"
+- [x] Coluna "Validade" com data ou "Sem vencimento"
+- [x] Ações: editar, duplicar, excluir (3 ícones)
+
+### Verificação Facial
+- [x] Layout 2 colunas: Captura (esquerda) + Resultado/Aguardando (direita)
+- [x] Orientações para imagem ideal (4 bullets verdes)
+- [x] Botões de simulação: Autorizado (verde), Negado (vermelho), Erro (laranja)
+- [x] Histórico recente com badge Autorizado/Negado/Erro, nome, local e hora
+
+### Logs de Acesso
+- [x] Tabela com colunas: Data/Hora, Decisão, Usuário, Dispositivo, Motivo, Dist., Modo, Ações
+- [x] Filtros: Decisão + Dispositivo como dropdowns no topo direito
+- [x] Botão "Exportar CSV" no topo direito
+- [x] Badge "Erro" laranja além de Autorizado/Negado
+
+### Relatórios
+- [x] 4 KPI cards no topo: Total, Autorizados, Negados, Erros
+- [x] Gráfico de barras por dia da semana (azul ciano)
+- [x] Seção "Prévia dos Dados" com tabela de registros
+- [x] Botão "Exportar N registros" com contagem dinâmica
+
+### Auditoria
+- [x] Timeline vertical com bullet colorido por tipo de ação
+- [x] Badges de tipo: Criação (verde), Ação Sensível (laranja), Exclusão (vermelho), Login/Logout (cinza), Atualização (azul)
+- [x] Descrição detalhada + metadados inline (quem fez, entidade, ID)
+- [x] Filtro "Tipo de ação" como dropdown no topo direito

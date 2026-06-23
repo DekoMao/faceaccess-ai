@@ -11,7 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Cpu, Plus, Search, Wifi, WifiOff, Wrench, MoreHorizontal, Edit2, Trash2, MapPin, Activity } from "lucide-react";
+import { Camera, Cpu, Eye, MonitorCheck, Pencil, Plus, Router, ScanLine, Search, Wifi, WifiOff, Wrench } from "lucide-react";
+import DashboardLayout from "@/components/DashboardLayout";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -101,115 +102,109 @@ export default function Devices() {
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  function relativeTime(date?: Date | null) {
+    if (!date) return "—";
+    const diff = Date.now() - new Date(date).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 2) return "agora";
+    if (mins < 60) return `${mins} min atrás`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h atrás`;
+    return `${Math.floor(hrs / 24)} dias atrás`;
+  }
+
   return (
-    <div className="space-y-5">
+    <DashboardLayout>
+    <div className="p-5 space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-foreground">Dispositivos</h1>
-          <p className="text-sm text-muted-foreground">Câmeras, catracas e leitores de controle de acesso</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Monitore e gerencie câmeras e pontos de acesso</p>
         </div>
-        <Button onClick={openCreate} className="gap-2 self-start sm:self-auto">
-          <Plus className="h-4 w-4" /> Novo Dispositivo
+        <Button onClick={openCreate} size="sm" className="gap-1.5 text-xs">
+          <Plus size={13} /> Novo Dispositivo
         </Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <SummaryCard label="Total"      value={counts.total}   icon={Cpu}     cls="border-border bg-card text-foreground" />
-        <SummaryCard label="Online"     value={counts.online}  icon={Wifi}    cls="border-emerald-500/30 bg-emerald-500/10 text-emerald-400" />
-        <SummaryCard label="Offline"    value={counts.offline} icon={WifiOff} cls="border-border bg-muted/50 text-muted-foreground" />
-        <SummaryCard label="Manutenção" value={counts.manut}   icon={Wrench}  cls="border-amber-500/30 bg-amber-500/10 text-amber-400" />
+      {/* KPIs */}
+      <div className="grid grid-cols-4 gap-3">
+        {[
+          { label: "TOTAL",      value: counts.total,   icon: MonitorCheck, color: "text-primary" },
+          { label: "ONLINE",     value: counts.online,  icon: Wifi,         color: "text-emerald-400" },
+          { label: "OFFLINE",    value: counts.offline, icon: WifiOff,      color: "text-red-400" },
+          { label: "MANUTENÇÃO", value: counts.manut,   icon: Wrench,       color: "text-amber-400" },
+        ].map((k) => (
+          <div key={k.label} className="bg-card border border-border rounded-lg p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">{k.label}</span>
+              <k.icon size={15} className={k.color} />
+            </div>
+            <div className="text-2xl font-bold text-foreground tabular-nums">{k.value}</div>
+          </div>
+        ))}
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Buscar por nome ou código..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Buscar..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-sm" />
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/50 p-1">
-          {(["all", "online", "offline", "manutencao"] as const).map((v) => (
-            <button key={v} onClick={() => setStatusFilter(v)} className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium transition-all",
-              statusFilter === v ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"
-            )}>
-              {v === "all" ? "Todos" : v === "manutencao" ? "Manutenção" : v.charAt(0).toUpperCase() + v.slice(1)}
-            </button>
-          ))}
-        </div>
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
+          <SelectTrigger className="h-8 text-sm w-32"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Status</SelectItem>
+            <SelectItem value="online">Online</SelectItem>
+            <SelectItem value="offline">Offline</SelectItem>
+            <SelectItem value="manutencao">Manução</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
         {isLoading ? (
-          <div className="p-4 space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}</div>
+          <div className="p-4 space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 rounded" />)}</div>
         ) : filtered.length === 0 ? (
-          <EmptyState icon={Cpu} title="Nenhum dispositivo encontrado" description={search ? `Nenhum resultado para "${search}".` : "Cadastre o primeiro dispositivo."} action={{ label: "Novo Dispositivo", onClick: openCreate }} className="py-16" />
+          <EmptyState icon={MonitorCheck} title="Nenhum dispositivo encontrado" description="Cadastre o primeiro dispositivo." action={{ label: "Novo Dispositivo", onClick: openCreate }} className="py-14" />
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-xs font-semibold text-muted-foreground">Dispositivo</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden sm:table-cell">Código</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden md:table-cell">Tipo</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden lg:table-cell">Localização</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground">Status</TableHead>
-                <TableHead className="text-xs font-semibold text-muted-foreground hidden md:table-cell">Último Acesso</TableHead>
-                <TableHead className="w-10" />
+                {["DISPOSITIVO", "CÓDIGO", "LOCALIZAÇÃO", "TIPO", "STATUS", "ÚLTIMA SINCRONIZAÇÃO", "AÇÕES"].map((h) => (
+                  <TableHead key={h} className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{h}</TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((d: any) => {
                 const sc = STATUS_CONFIG[d.status] ?? STATUS_CONFIG.offline;
                 const Icon = sc.icon;
+                const dotCls = d.status === "online" ? "bg-emerald-400" : d.status === "offline" ? "bg-red-400" : "bg-amber-400";
+                const syncCls = d.status === "offline" ? "text-red-400 font-medium" : "text-muted-foreground";
                 return (
-                  <TableRow key={d.id} className="border-border hover:bg-muted/30 transition-colors">
+                  <TableRow key={d.id} className="border-border hover:bg-muted/20 transition-colors">
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 border",
-                          d.status === "online" ? "bg-emerald-500/15 border-emerald-500/30" : "bg-muted border-border"
-                        )}>
-                          <Cpu className={cn("h-4 w-4", d.status === "online" ? "text-emerald-400" : "text-muted-foreground")} />
-                        </div>
-                        <p className="text-sm font-medium text-foreground">{d.name}</p>
+                      <div className="flex items-center gap-2">
+                        <span className={cn("w-2 h-2 rounded-full shrink-0", dotCls)} />
+                        <span className="text-sm font-medium text-foreground">{d.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm font-mono text-muted-foreground hidden sm:table-cell">{d.code}</TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      <Badge variant="outline" className="text-xs">{TYPE_LABELS[d.deviceType] ?? d.deviceType}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      {d.location ? (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <MapPin className="h-3 w-3" /> {d.location}
-                        </span>
-                      ) : "—"}
-                    </TableCell>
+                    <TableCell className="text-xs font-mono text-muted-foreground">{d.code}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{d.location ?? "—"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{TYPE_LABELS[d.deviceType] ?? d.deviceType}</TableCell>
                     <TableCell>
-                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border", sc.cls)}>
-                        <Icon className="h-3 w-3" /> {sc.label}
+                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border", sc.cls)}>
+                        <Icon className="h-2.5 w-2.5" /> {sc.label}
                       </span>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {d.lastSeenAt ? (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Activity className="h-3 w-3" />
-                          {new Date(d.lastSeenAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                        </span>
-                      ) : <span className="text-xs text-muted-foreground">Nunca</span>}
-                    </TableCell>
+                    <TableCell className={cn("text-xs", syncCls)}>{relativeTime(d.lastSyncAt)}</TableCell>
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem onClick={() => openEdit(d)} className="gap-2 text-xs"><Edit2 className="h-3.5 w-3.5" /> Editar</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => setDeleteId(d.id)} className="gap-2 text-xs text-red-400 focus:text-red-400"><Trash2 className="h-3.5 w-3.5" /> Excluir</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => openEdit(d)} className="p-1 rounded hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors"><Eye size={13} /></button>
+                        <button onClick={() => openEdit(d)} className="p-1 rounded hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors"><Pencil size={13} /></button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -287,5 +282,6 @@ export default function Devices() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </DashboardLayout>
   );
 }
