@@ -21,15 +21,22 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { LayoutDashboard, LogOut, PanelLeft, Users } from "lucide-react";
+import { LayoutDashboard, LogOut, PanelLeft, Users, ScanFace, Cpu, KeyRound, Scan, ClipboardList, FileText, ShieldCheck, TrendingUp } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { Button } from "./ui/button";
 
 const menuItems = [
-  { icon: LayoutDashboard, label: "Page 1", path: "/" },
-  { icon: Users, label: "Page 2", path: "/some-path" },
+  { icon: TrendingUp, label: "Dashboard", path: "/dashboard" },
+  { icon: Users, label: "Usuários", path: "/users" },
+  { icon: ScanFace, label: "Faces", path: "/faces" },
+  { icon: Cpu, label: "Dispositivos", path: "/devices" },
+  { icon: KeyRound, label: "Permissões", path: "/permissions" },
+  { icon: Scan, label: "Verificação Facial", path: "/verify" },
+  { icon: ClipboardList, label: "Logs de Acesso", path: "/logs" },
+  { icon: FileText, label: "Relatórios", path: "/reports" },
+  { icon: ShieldCheck, label: "Auditoria", path: "/audit" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -170,8 +177,11 @@ function DashboardLayoutContent({
               </button>
               {!isCollapsed ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold tracking-tight truncate">
-                    Navigation
+                  <div className="w-5 h-5 rounded bg-primary/20 border border-primary/30 flex items-center justify-center flex-shrink-0">
+                    <Scan className="w-3 h-3 text-primary" />
+                  </div>
+                  <span className="font-semibold tracking-tight truncate text-foreground">
+                    FaceAccess AI
                   </span>
                 </div>
               ) : null}

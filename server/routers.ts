@@ -2,27 +2,50 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+import { appUsersRouter } from "./routers/appUsers";
+import { facesRouter } from "./routers/faces";
+import { devicesRouter } from "./routers/devices";
+import { permissionsRouter } from "./routers/permissions";
+import { accessRouter } from "./routers/access";
+import { syncRouter } from "./routers/sync";
+import { dashboardRouter } from "./routers/dashboard";
+import { reportsRouter } from "./routers/reports";
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
+
   auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
+    me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // Módulo: Usuários do sistema de acesso (pessoas cadastradas)
+  appUsers: appUsersRouter,
+
+  // Módulo: Faces e embeddings biométricos
+  faces: facesRouter,
+
+  // Módulo: Dispositivos (câmeras, catracas, leitores)
+  devices: devicesRouter,
+
+  // Módulo: Permissões (usuário × dispositivo × horário)
+  permissions: permissionsRouter,
+
+  // Módulo: Verificação facial e logs de acesso
+  access: accessRouter,
+
+  // Módulo: Sincronização Cloud ↔ Edge
+  sync: syncRouter,
+
+  // Módulo: Dashboard e métricas
+  dashboard: dashboardRouter,
+
+  // Módulo: Relatórios e exportação
+  reports: reportsRouter,
 });
 
 export type AppRouter = typeof appRouter;
