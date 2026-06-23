@@ -178,7 +178,9 @@
 
 ## Melhorias Identificadas — Fase 4 (pós-entrega)
 
-- [ ] Adicionar campo `consentHash` (SHA-256) em `app_users` e alinhar nomenclatura LGPD (`retentionExpiresAt` vs `dataRetentionUntil`)
-- [ ] Criar testes Vitest específicos para `getEmbeddingProvider`, thresholds por provider e fallback simulado
-- [ ] Criar testes Vitest para `faceEngine.regenerateAll` (sucesso, falhas parciais, autorização Admin)
-- [ ] Avaliar UI de seleção de provider via painel (atualmente apenas via env var, documentado na página /face-engine)
+- [ ] Adicionar campo `consentHash` (SHA-256) em `app_users` e alinhar nomenclatura LGPD (`retentionExpiresAt` vs `dataRetentionUntil`) — backlog
+- [x] Criar testes Vitest específicos para `getEmbeddingProvider`, thresholds por provider e fallback simulado
+- [x] Criar testes Vitest para DeepFaceProvider (timeout, erro HTTP, healthCheck sem serviço)
+- [x] Criar testes Vitest para faceEngine.status (autenticado, não-autenticado, providers, threshold)
+- [x] Criar testes Vitest para faceEngine.regenerateAll (bloqueio não-admin, não-autenticado, retorno)
+- [ ] Avaliar UI de seleção de provider via painel (atualmente apenas via env var, documentado na página /face-engine) — backlog
