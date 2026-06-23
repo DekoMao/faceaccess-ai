@@ -38,6 +38,14 @@ export const appUsers = mysqlTable("app_users", {
   status: mysqlEnum("status", ["ativo", "inativo"]).default("ativo").notNull(),
   consentAccepted: boolean("consent_accepted").default(false).notNull(),
   consentAcceptedAt: timestamp("consent_accepted_at"),
+  // LGPD Art. 18 — direito de revogação do consentimento
+  consentRevokedAt: timestamp("consent_revoked_at"),
+  consentRevokedReason: varchar("consent_revoked_reason", { length: 255 }),
+  // LGPD Art. 16 — prazo de retenção e base legal
+  dataRetentionUntil: timestamp("data_retention_until"),
+  legalBasis: varchar("legal_basis", { length: 100 }).default("consentimento"),
+  // Rastreabilidade de IP no cadastro
+  registeredFromIp: varchar("registered_from_ip", { length: 45 }),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
@@ -139,6 +147,13 @@ export const auditLogs = mysqlTable("audit_logs", {
   entityType: varchar("entity_type", { length: 50 }),
   entityId: int("entity_id"),
   details: text("details"),
+  // Rastreabilidade de segurança
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: varchar("user_agent", { length: 500 }),
+  // Severidade do evento: info | warning | critical
+  severity: mysqlEnum("severity", ["info", "warning", "critical"]).default("info").notNull(),
+  // Hash de integridade SHA-256 do evento (action + entityType + entityId + details + occurredAt)
+  integrityHash: varchar("integrity_hash", { length: 64 }),
   occurredAt: timestamp("occurred_at").defaultNow().notNull(),
 });
 

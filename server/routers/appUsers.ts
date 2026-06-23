@@ -96,7 +96,50 @@ export const appUsersRouter = router({
         entityType: "app_user",
         entityId: input.id,
         details: `Usuário "${existing.name}" excluído`,
+        severity: "warning",
       });
       return { success: true };
+    }),
+
+  /**
+   * LGPD Art. 18 — Revogação de consentimento.
+   * Registra a revogação, inativa o usuário e define prazo de retenção de 5 anos.
+   */
+  revokeConsent: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      reason: z.string().min(5, "Informe o motivo da revogação"),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const existing = await getAppUserById(input.id);
+      if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Usuário não encontrado" });
+      if (existing.consentRevokedAt) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Consentimento já foi revogado anteriormente" });
+      }
+      const now = new Date();
+      // Retenção legal mínima de 5 anos após revogação (LGPD Art. 16)
+      const retentionUntil = new Date(now.getTime() + 5 * 365 * 24 * 60 * 60 * 1000);
+      await updateAppUser(input.id, {
+        consentAccepted: false,
+        consentRevokedAt: now,
+        consentRevokedReason: input.reason,
+        dataRetentionUntil: retentionUntil,
+        status: "inativo",
+      } as any);
+      await createAuditLog({
+        performedByUserId: ctx.user?.id,
+        performedByName: ctx.user?.name ?? null,
+        action: "REVOKE_CONSENT",
+        entityType: "app_user",
+        entityId: input.id,
+        details: `Consentimento LGPD revogado para "${existing.name}" | Motivo: ${input.reason} | Retenção até: ${retentionUntil.toISOString().split("T")[0]}`,
+        severity: "critical",
+      });
+      return {
+        success: true,
+        revokedAt: now,
+        dataRetentionUntil: retentionUntil,
+        message: `Consentimento revogado. Dados retidos até ${retentionUntil.toISOString().split("T")[0]} conforme LGPD Art. 16.`,
+      };
     }),
 });

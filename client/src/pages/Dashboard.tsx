@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import {
   Activity, AlertTriangle, BarChart3, CheckCircle,
-  Eye, Key, TrendingUp, UserPlus, Users,
+  Cpu, Eye, Key, TrendingUp, UserPlus, Users,
   Wifi, WifiOff, XCircle, ArrowRight, Download, Scan,
 } from "lucide-react";
 import {
@@ -67,6 +67,7 @@ export default function Dashboard() {
   const { data: hourlyRaw = [] } = trpc.dashboard.accessByHour.useQuery();
   const { data: recentLogs } = trpc.access.logs.useQuery({ limit: 5 });
   const { data: devicesRaw } = trpc.devices.list.useQuery();
+  const { data: engineStatus } = trpc.faceEngine.status.useQuery();
 
   const devicesData = Array.isArray(devicesRaw) ? devicesRaw : [];
   const offlineDevices = useMemo(
@@ -241,6 +242,46 @@ export default function Dashboard() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* Motor Facial Status */}
+        <div className="bg-card border border-border rounded-lg p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Cpu size={14} className="text-primary" />
+              <div className="text-sm font-semibold text-foreground">Motor Facial</div>
+            </div>
+            <button onClick={() => navigate("/face-engine")} className="text-xs text-primary hover:underline flex items-center gap-0.5">
+              Configurar <ArrowRight size={11} />
+            </button>
+          </div>
+          {engineStatus ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className={cn(
+                  "w-2 h-2 rounded-full shrink-0",
+                  engineStatus.health.healthy ? "bg-emerald-400" : "bg-destructive"
+                )} />
+                <div>
+                  <div className="text-sm font-medium text-foreground capitalize">{engineStatus.activeEngine}</div>
+                  <div className="text-xs text-muted-foreground">{engineStatus.health.detail}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={cn(
+                  "text-xs px-2 py-0.5 rounded-full font-medium border",
+                  engineStatus.health.healthy
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                    : "bg-destructive/15 text-destructive border-destructive/30"
+                )}>
+                  {engineStatus.health.healthy ? "● Operacional" : "✕ Indisponível"}
+                </span>
+                <span className="text-xs text-muted-foreground">threshold: <code className="text-cyan-400">{engineStatus.activeThreshold}</code></span>
+              </div>
+            </div>
+          ) : (
+            <div className="h-8 animate-pulse rounded bg-white/5" />
+          )}
         </div>
 
         {/* Device Status */}

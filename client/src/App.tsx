@@ -14,6 +14,7 @@ import Logs from "./pages/Logs";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
 import AuditPage from "./pages/Audit";
+import FaceEngine from "./pages/FaceEngine";
 
 function Router() {
   return (
@@ -28,6 +29,7 @@ function Router() {
       <Route path="/logs" component={Logs} />
       <Route path="/reports" component={Reports} />
       <Route path="/audit" component={AuditPage} />
+      <Route path="/face-engine" component={FaceEngine} />
       <Route component={NotFound} />
     </Switch>
   );

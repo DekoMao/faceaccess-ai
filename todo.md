@@ -155,3 +155,30 @@
 - [x] Badges de tipo: Criação (verde), Ação Sensível (laranja), Exclusão (vermelho), Login/Logout (cinza), Atualização (azul)
 - [x] Descrição detalhada + metadados inline (quem fez, entidade, ID)
 - [x] Filtro "Tipo de ação" como dropdown no topo direito
+
+## Motor Facial Real — Fase 4
+
+- [x] Provider abstrato FaceEmbeddingProvider (interface TypeScript)
+- [x] Implementação SimulatedProvider (mantém comportamento atual como fallback/dev)
+- [x] Implementação DeepFaceProvider (chama microserviço Python via HTTP)
+- [x] Factory getEmbeddingProvider() com seleção por FACE_ENGINE env var
+- [x] Microserviço Python FastAPI com DeepFace (face_service/main.py)
+- [x] Endpoint POST /embed — recebe base64, retorna embedding 512d + modelo usado
+- [x] Endpoint GET /health — status do motor e modelo carregado
+- [x] Integrar provider ao faces.ts (upload) e access.ts (verify)
+- [x] Endpoint POST /faces/regenerate-embeddings — regera todos os embeddings com motor atual
+- [x] Threshold calibrado: 0.40 simulado → 0.30 DeepFace Facenet512
+- [x] LGPD: campo consentHash (SHA-256), consentRevokedAt, retentionExpiresAt
+- [x] Auditoria: campos ipAddress, userAgent, severity (info/warning/critical), integrityHash
+- [x] Migração SQL para novos campos LGPD e auditoria
+- [x] UI: card de status do motor facial no Dashboard
+- [x] UI: página /face-engine com status do provider, lista de providers e regeneração
+- [x] Testes Vitest: 32/32 passando (inclui cosineDistance, RBAC, sync, dashboard)
+- [x] Documentação do microserviço Python (README face_service/)
+
+## Melhorias Identificadas — Fase 4 (pós-entrega)
+
+- [ ] Adicionar campo `consentHash` (SHA-256) em `app_users` e alinhar nomenclatura LGPD (`retentionExpiresAt` vs `dataRetentionUntil`)
+- [ ] Criar testes Vitest específicos para `getEmbeddingProvider`, thresholds por provider e fallback simulado
+- [ ] Criar testes Vitest para `faceEngine.regenerateAll` (sucesso, falhas parciais, autorização Admin)
+- [ ] Avaliar UI de seleção de provider via painel (atualmente apenas via env var, documentado na página /face-engine)

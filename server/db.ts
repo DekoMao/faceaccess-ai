@@ -273,12 +273,44 @@ export async function getAccessLogsByHour(from: Date, to: Date) {
 
 // ─── Audit Logs ───────────────────────────────────────────────────────────────
 export async function createAuditLog(data: {
-  performedByUserId?: number | null; performedByName?: string | null;
-  action: string; entityType?: string | null; entityId?: number | null; details?: string | null;
+  performedByUserId?: number | null;
+  performedByName?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityId?: number | null;
+  details?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  severity?: "info" | "warning" | "critical";
 }) {
   const db = await getDb();
   if (!db) return;
-  await db.insert(auditLogs).values(data as any);
+
+  // Gerar hash de integridade SHA-256 para detectar adulteração de logs
+  const { createHash } = await import("crypto");
+  const now = new Date();
+  const payload = [
+    data.action,
+    data.entityType ?? "",
+    String(data.entityId ?? ""),
+    data.details ?? "",
+    now.toISOString(),
+  ].join("|");
+  const integrityHash = createHash("sha256").update(payload).digest("hex");
+
+  await db.insert(auditLogs).values({
+    performedByUserId: data.performedByUserId ?? null,
+    performedByName: data.performedByName ?? null,
+    action: data.action,
+    entityType: data.entityType ?? null,
+    entityId: data.entityId ?? null,
+    details: data.details ?? null,
+    ipAddress: data.ipAddress ?? null,
+    userAgent: data.userAgent ?? null,
+    severity: data.severity ?? "info",
+    integrityHash,
+    occurredAt: now,
+  });
 }
 
 export async function listAuditLogs(limit = 100) {
@@ -317,6 +349,24 @@ export async function getDashboardMetrics() {
 }
 
 // ─── Sync Snapshot ────────────────────────────────────────────────────────────
+export async function listAllEmbeddingsForRegeneration() {
+  const db = await getDb();
+  if (!db) return [];
+  // Join com faces para obter imageKey necessário para reger o embedding
+  const result = await db
+    .select({
+      embeddingId: faceEmbeddings.id,
+      faceId: faceEmbeddings.faceId,
+      appUserId: faceEmbeddings.appUserId,
+      modelName: faceEmbeddings.modelName,
+      imageKey: faces.imageKey,
+    })
+    .from(faceEmbeddings)
+    .innerJoin(faces, eq(faces.id, faceEmbeddings.faceId))
+    .where(eq(faceEmbeddings.status, "ativo"));
+  return result;
+}
+
 export async function getSyncSnapshot() {
   const db = await getDb();
   if (!db) return { users: [], devices: [], permissions: [], face_embeddings: [] };

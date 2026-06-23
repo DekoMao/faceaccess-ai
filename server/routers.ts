@@ -10,6 +10,7 @@ import { accessRouter } from "./routers/access";
 import { syncRouter } from "./routers/sync";
 import { dashboardRouter } from "./routers/dashboard";
 import { reportsRouter } from "./routers/reports";
+import { faceEngineRouter } from "./routers/faceEngine";
 
 export const appRouter = router({
   system: systemRouter,
@@ -46,6 +47,8 @@ export const appRouter = router({
 
   // Módulo: Relatórios e exportação
   reports: reportsRouter,
+  // Módulo: Motor facial — health, status e regeneração de embeddings
+  faceEngine: faceEngineRouter,
 });
 
 export type AppRouter = typeof appRouter;

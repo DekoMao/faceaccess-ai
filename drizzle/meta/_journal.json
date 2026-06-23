@@ -15,6 +15,13 @@
       "when": 1782182575399,
       "tag": "0001_living_sheva_callister",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1782190526617,
+      "tag": "0002_good_joshua_kane",
+      "breakpoints": true
     }
   ]
 }

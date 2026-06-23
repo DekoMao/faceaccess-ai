@@ -1,7 +1,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import {
-  Activity, ChevronLeft, ChevronRight, FileBarChart,
+  Activity, ChevronLeft, ChevronRight, Cpu, FileBarChart,
   Key, LayoutDashboard, LogOut, MonitorSpeaker, Scan,
   ShieldCheck, Users, Eye,
 } from "lucide-react";
@@ -36,6 +36,7 @@ const NAV_GROUPS = [
     label: "GOVERNANÇA",
     items: [
       { label: "Auditoria", icon: ShieldCheck, path: "/audit" },
+      { label: "Motor Facial", icon: Cpu, path: "/face-engine" },
     ],
   },
 ];
@@ -73,6 +74,7 @@ function getBreadcrumb(path: string): string {
     "/logs": "Logs de Acesso",
     "/reports": "Relatórios",
     "/audit": "Auditoria",
+    "/face-engine": "Motor Facial",
   };
   return map[path] ?? "Página";
 }

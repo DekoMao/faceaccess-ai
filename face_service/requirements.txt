@@ -1,0 +1,10 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+deepface==0.0.93
+numpy>=1.24.0
+Pillow>=10.0.0
+tf-keras>=2.16.0
+# Para backend retinaface (recomendado para produção):
+# retina-face>=0.0.17
+# Para backend opencv (mais leve, menor precisão):
+# opencv-python-headless>=4.8.0

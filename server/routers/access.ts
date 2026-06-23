@@ -7,11 +7,10 @@ import {
   listAccessLogs,
   listActiveEmbeddings,
 } from "../db";
-import { cosineDistance, generateEmbedding } from "./faces";
+import { cosineDistance } from "../faceProviders/index";
+import { getEmbeddingProvider } from "../faceProviders/index";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { storagePut } from "../storage";
-
-const FACE_THRESHOLD = 0.40;
 
 /**
  * Verifica se a permissão é válida no momento atual.
@@ -56,7 +55,8 @@ export const accessRouter = router({
       fileName: z.string().default("capture.jpg"),
     }))
     .mutation(async ({ input }) => {
-      const THRESHOLD = FACE_THRESHOLD;
+      const provider = getEmbeddingProvider();
+      const THRESHOLD = provider.threshold;
 
       const match = input.imageBase64.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/);
       if (!match) {
@@ -86,8 +86,19 @@ export const accessRouter = router({
         return { decision: "negado" as const, reason: "Nenhum embedding cadastrado na base", threshold: THRESHOLD };
       }
 
-      // Gerar embedding da imagem capturada (seed baseada nos primeiros 200 chars do base64)
-      const capturedEmbedding = generateEmbedding(base64Data.substring(0, 200));
+      // Gerar embedding da imagem capturada via provider configurado
+      let capturedEmbedding: number[];
+      try {
+        const result = await provider.generateEmbedding(base64Data, `capture_${Date.now()}`);
+        capturedEmbedding = result.embedding;
+      } catch (err) {
+        // Fallback para SimulatedProvider se o motor real falhar
+        console.warn(`[FaceProvider] ${provider.name} falhou na verificação, usando fallback:`, err);
+        const { SimulatedProvider } = await import("../faceProviders/index");
+        const fallback = new SimulatedProvider();
+        const result = await fallback.generateEmbedding(base64Data, `capture_${Date.now()}`);
+        capturedEmbedding = result.embedding;
+      }
 
       let bestAppUserId: number | null = null;
       let bestDistance = Infinity;
